@@ -11,12 +11,12 @@
 	</parent>
 
 	<groupId>ar.com.algtech</groupId>
-	<artifactId>domains-api</artifactId>
+	<artifactId>MileSight-api</artifactId>
 	<version>1.0.0</version>
 	<packaging>jar</packaging>
 
-	<name>Domains Api</name>
-	<description>Domain Api Service</description>
+	<name>MileSight Api</name>
+	<description>MILESIGHT Api Service</description>
 
 
 	<properties>
@@ -69,11 +69,6 @@
 			</exclusions>
 		</dependency>
 
-        <dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-data-mongodb</artifactId>
-		</dependency>
-		
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-devtools</artifactId>
@@ -101,18 +96,18 @@
 		<!-- https://mvnrepository.com/artifact/org.apache.logging.log4j/log4j-slf4j-impl -->
 		
 		
-		<!-- https://mvnrepository.com/artifact/redis.clients/jedis -->
+<!--		 https://mvnrepository.com/artifact/redis.clients/jedis 
 		<dependency>
 		    <groupId>redis.clients</groupId>
 		    <artifactId>jedis</artifactId>
 		    </dependency>
-		
+-->		
 		<!-- https://mvnrepository.com/artifact/org.springframework.data/spring-data-redis -->
-		<dependency>
+<!--		<dependency>
 		    <groupId>org.springframework.data</groupId>
 		    <artifactId>spring-data-redis</artifactId>
 		    </dependency>
-		
+-->		
 		<dependency>
 		    <groupId>com.google.code.gson</groupId>
 		    <artifactId>gson</artifactId>
@@ -188,6 +183,13 @@
 		    <version>1.6.0.Beta1</version> 
 		</dependency>
 		
+		<dependency>
+			<groupId>org.apache.httpcomponents</groupId>
+			<artifactId>httpclient</artifactId>
+			<version>4.5.2</version>
+			<scope>runtime</scope>
+		</dependency>
+ 		
 	</dependencies>
 	
 	<repositories>

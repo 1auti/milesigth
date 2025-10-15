@@ -1,0 +1,276 @@
+package ar.com.milesight.services.impl;
+
+import java.lang.reflect.Type;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
+import javax.annotation.PostConstruct;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.event.ContextRefreshedEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Component;
+import org.springframework.util.CollectionUtils;
+
+import com.google.gson.Gson;
+import com.google.gson.reflect.TypeToken;
+
+import ar.com.algtech.commons.api.helper.ApiHelper;
+import ar.com.algtech.commons.date.DateHelper;
+import ar.com.algtech.dto.UserLoggedDTO;
+import ar.com.milesight.commons.AppConfiguration;
+import ar.com.milesight.dto.DispositivoDTO;
+import ar.com.milesight.dto.InfractionCode;
+import ar.com.milesight.dto.MileSightDTO;
+import ar.com.milesight.dto.ServiceData;
+import ar.com.milesight.services.ProcessorService;
+
+/**
+ * 
+ * @author Ing. Diego G. Farias
+ *
+ */
+@Component
+public class ProcessorServiceImpl implements ProcessorService {
+	private static final Logger logger = LoggerFactory.getLogger(ProcessorServiceImpl.class);
+
+//	@Autowired
+//	private ApplicationContext applicationContext;
+
+	@Autowired
+	private ApiHelper apiHelper;
+
+	private Gson gson = new Gson();
+
+	private AppConfiguration serviceConfig = AppConfiguration.getInstance();
+
+	private List<DispositivoDTO> radarDevices;
+	private List<DispositivoDTO> vlrDevices;
+
+	@PostConstruct
+	public void init() {
+		logger.info("Processor Service: init method.");
+
+	}
+
+	@EventListener(ContextRefreshedEvent.class)
+	public void contextRefreshedEvent() {
+		System.out.println("ProcessorServiceImpl.contextRefreshedEvent()");
+		
+		getRadarDevices();
+		getVlrDevices();
+	}
+
+	public List<DispositivoDTO> getRadarDevices() {
+		if (radarDevices == null) {
+			radarDevices = getDispositivos(null, null, true);
+		}
+		return radarDevices;
+	}
+
+	public List<DispositivoDTO> getVlrDevices() {
+		if (vlrDevices == null) {
+			vlrDevices = getDispositivos(null, null, false);
+		}
+		return vlrDevices;
+	}
+
+	@Override
+	public List<DispositivoDTO> obtenerDatos(UserLoggedDTO userLogged, String contexto, String url) throws Exception {
+		ResponseEntity<String> response = null;
+		try {
+			response = apiHelper.GET(url, null, null, null, new ParameterizedTypeReference<String>() {
+			});
+		} catch (Exception e) {
+			logger.error("Error: {}", e);
+		}
+
+		if (response != null) {
+			if (!response.getStatusCode().is2xxSuccessful()) {
+				System.out.println(response.getBody());
+				throw new Exception(response.getStatusCode().getReasonPhrase());
+			}
+
+			String body = response.getBody();
+			if (body != null) {
+				Type listOfDispositivos = new TypeToken<ArrayList<DispositivoDTO>>() {
+				}.getType();
+
+				List<DispositivoDTO> result = gson.fromJson(body, listOfDispositivos);
+
+				result.stream().forEach(x -> x.setContexto(contexto));
+
+				return result;
+			}
+		}
+
+		return null;
+	}
+
+	@Override
+	public DispositivoDTO obtenerDato(UserLoggedDTO userLogged, String contexto, String url) throws Exception {
+		ResponseEntity<String> response = null;
+		try {
+			response = apiHelper.GET(url, null, null, null, new ParameterizedTypeReference<String>() {
+			});
+		} catch (Exception e) {
+			logger.error("Error: {}", e);
+		}
+
+		if (response != null) {
+			if (!response.getStatusCode().is2xxSuccessful()) {
+				System.out.println(response.getBody());
+				throw new Exception(response.getStatusCode().getReasonPhrase());
+			}
+
+			String body = response.getBody();
+			if (body != null) {
+				DispositivoDTO result = gson.fromJson(body, DispositivoDTO.class);
+
+				return result;
+			}
+		}
+
+		return null;
+	}
+
+	@Override
+	public DispositivoDTO getDispositivoBySerieEquipo(UserLoggedDTO userLogged, String serieEquipo) {
+		if (serviceConfig != null && !serviceConfig.getConfig().getServices().isEmpty()) {
+			List<DispositivoDTO> lst =  getVlrDevices().stream().filter(x -> x.getNombre().equalsIgnoreCase(serieEquipo))
+					.collect(Collectors.toList());
+
+			if (!CollectionUtils.isEmpty(lst)) return lst.get(0);
+		}
+
+		return null;
+	}
+
+	@Override
+	public List<DispositivoDTO> getDispositivos(UserLoggedDTO userLogged, String contexto, boolean isRadar) {
+		if (serviceConfig != null && !serviceConfig.getConfig().getServices().isEmpty()) {
+
+			System.out.println(String.format("Leyendo %s", isRadar ? "radares" : "vlr"));
+
+			List<DispositivoDTO> result = new ArrayList<DispositivoDTO>();
+
+			List<ServiceData> filtrado = serviceConfig.getConfig().getServices();
+
+			if (contexto != null) {
+				filtrado = filtrado.stream().filter(x -> x.getContext().equalsIgnoreCase(contexto))
+						.collect(Collectors.toList());
+			}
+
+			if (filtrado != null && !CollectionUtils.isEmpty(filtrado)) {
+				for (ServiceData data : filtrado) {
+					String url = String.format("%s%s", data.getBaseUrl(), "/public/vlr");
+
+					try {
+						System.out.println("Calling to ##-> " + url);
+						List<DispositivoDTO> dto = obtenerDatos(userLogged, data.getContext(), url);
+
+						if (!CollectionUtils.isEmpty(dto)) {
+							if (isRadar) {
+								dto = dto.stream().filter(
+										x -> (x.getTipoDeDispositivoId() == 1 || x.getTipoDeDispositivoId() == 2))
+										.collect(Collectors.toList());
+							} else {
+								dto = dto.stream().filter(
+										x -> (x.getTipoDeDispositivoId() != 1 && x.getTipoDeDispositivoId() != 2))
+										.collect(Collectors.toList());
+							}
+
+							result.addAll(dto);
+						}
+					} catch (Exception e) {
+						e.printStackTrace();
+					}
+
+				}
+			}
+
+			return result;
+		}
+
+		return null;
+	}
+	
+	@Override
+	public void processData(MileSightDTO dto) throws Exception {
+		
+		Calendar calendar = Calendar.getInstance();
+		calendar.setTime(dto.getTime());
+		
+		int hours = calendar.get(Calendar.HOUR_OF_DAY);
+
+		System.out.println(String.format("Hora detectada : %d",hours));
+
+		if (hours>=22 || hours<5) {
+			System.out.println(String.format("FILTERING HOUR (22-5): %s",DateHelper.dateToString(dto.getTime(),"dd/MM/yyyy HH:mm:ss" )));
+			return;
+		}
+
+		
+		System.out.println(String.format("Searchin for DEVICE: %s",dto.getDeviceSerialNumber()));
+	
+		
+		Optional<InfractionCode> icode =  serviceConfig.getConfig().getCodes().stream().filter(x -> x.getAlias().equalsIgnoreCase(dto.getEventType()))
+		.findFirst();
+		
+		if (!icode.isPresent()) {
+			System.out.println(String.format("Evento no identificado: '%s'",dto.getEventType()));
+			throw new Exception(String.format("Error event ('%s') not configured.",dto.getEventType()));
+		} else {
+			dto.setInfractionCode(icode.get().getInfractionCode());
+		}
+
+		DispositivoDTO deviceDTO = getDispositivoBySerieEquipo(null,dto.getDeviceSerialNumber());
+
+		if (deviceDTO!=null && deviceDTO.getStatus().equalsIgnoreCase("HABILITADO") ) {
+			String contexto = deviceDTO.getContexto();
+			System.out.println("Encontrado en "+contexto);
+			
+			List<ServiceData> filtrado = serviceConfig.getConfig().getServices();
+			
+
+			if (contexto != null) {
+				filtrado = filtrado.stream().filter(x -> x.getContext().equalsIgnoreCase(contexto))
+						.collect(Collectors.toList());
+			}
+			
+			if (filtrado != null && !CollectionUtils.isEmpty(filtrado)) {
+				for (ServiceData data : filtrado) {
+					
+					System.out.println(String.format("Dominio: %s - Fecha: %s", dto.getLicensePlate(), DateHelper.dateToString(dto.getTime(),"dd/MM/yyyy HH:mm:ss" )));
+					
+					String url = String.format("%s%s", data.getBaseUrl(), "/public/ms/ingesta");
+
+					System.out.println("Calling to SAIJz ##-> " + url);
+					
+//					String pepe = gson.toJson(dto);
+//					System.out.println("### >> "+pepe);
+					
+					ResponseEntity<String> response = null;
+						response = apiHelper.POST(url, null, dto, null, new ParameterizedTypeReference<String>() {
+						});
+					
+					if (response != null) {
+						if (!response.getStatusCode().is2xxSuccessful()) {
+							throw new Exception(response.getStatusCode().getReasonPhrase());
+						}
+					}
+				}
+			}
+		} else {
+			throw new Exception(String.format("Device ('%s') not found.",dto.getDeviceSerialNumber()));			
+		}
+	}
+	
+}
