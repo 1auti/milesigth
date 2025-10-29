@@ -23,4 +23,6 @@ public interface ProcessorService {
 
 	DispositivoDTO getDispositivoBySerieEquipo(UserLoggedDTO userLogged, String serieEquipo);
 
+	void executeProcesoAutomaticosCortos();
+
 }

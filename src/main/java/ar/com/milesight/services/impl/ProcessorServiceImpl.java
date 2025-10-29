@@ -16,6 +16,7 @@ import org.springframework.context.event.ContextRefreshedEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.ResponseEntity;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
@@ -81,6 +82,21 @@ public class ProcessorServiceImpl implements ProcessorService {
 		}
 		return vlrDevices;
 	}
+	
+	
+	@Scheduled(fixedRate= 1000 * 60 * 30) // cada 30 minutos
+	@Override
+	public void executeProcesoAutomaticosCortos() {
+		logger.info("#####################################");
+		logger.info("####### CARGANDO DISPOSITIVOS #######");
+		logger.info("#####################################");
+		this.radarDevices=null;
+		this.vlrDevices=null;
+
+		getRadarDevices();
+		getVlrDevices();
+	}
+
 
 	@Override
 	public List<DispositivoDTO> obtenerDatos(UserLoggedDTO userLogged, String contexto, String url) throws Exception {
