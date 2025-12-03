@@ -4,6 +4,8 @@ import java.util.Date;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.google.gson.annotations.SerializedName;
 
@@ -68,4 +70,8 @@ public class MileSightDTO {
 
     private String infractionCode;
 
+    @JsonProperty("vehicle_type")
+    @SerializedName("vehicle_type")
+    @JsonInclude(value = Include.NON_NULL, content = Include.NON_EMPTY)
+    public String vehicleType;
 }

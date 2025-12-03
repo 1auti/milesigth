@@ -118,6 +118,8 @@ public class ProcessorServiceImpl implements ProcessorService {
 			if (body != null) {
 				Type listOfDispositivos = new TypeToken<ArrayList<DispositivoDTO>>() {
 				}.getType();
+				
+				System.out.println(">> "+body);
 
 				List<DispositivoDTO> result = gson.fromJson(body, listOfDispositivos);
 
@@ -233,7 +235,6 @@ public class ProcessorServiceImpl implements ProcessorService {
 			return;
 		}
 
-		
 		System.out.println(String.format("Searchin for DEVICE: %s",dto.getDeviceSerialNumber()));
 	
 		
@@ -247,6 +248,15 @@ public class ProcessorServiceImpl implements ProcessorService {
 			dto.setInfractionCode(icode.get().getInfractionCode());
 		}
 
+		
+		if (icode.isPresent() && icode.get().getFilter()!=null) {
+			String filter = icode.get().getFilter();
+			if (dto.getVehicleType()!=null && !dto.getVehicleType().equalsIgnoreCase(filter)) {
+				System.out.println(String.format("Tipo vehiculo filtrado: esperado '%s' ingresado '%s'",filter,dto.getVehicleType()));
+				return;
+			}
+		}
+		
 		DispositivoDTO deviceDTO = getDispositivoBySerieEquipo(null,dto.getDeviceSerialNumber());
 
 		if (deviceDTO!=null && deviceDTO.getStatus().equalsIgnoreCase("HABILITADO") ) {

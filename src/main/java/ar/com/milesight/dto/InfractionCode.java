@@ -14,4 +14,7 @@ public class InfractionCode {
 	private String infractionCode;
 	@SerializedName("alias")
 	private String alias; 
+	
+	@SerializedName("vehicle_type_filter")
+	private String filter;
 }

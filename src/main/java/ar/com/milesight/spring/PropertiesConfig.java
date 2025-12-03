@@ -63,7 +63,7 @@ public class PropertiesConfig {
             		System.out.println(String.format("DEVICE API: %s\n",config.getDevicesApi()));
             		
             		for (InfractionCode ic : config.getCodes()) {
-            			System.out.println(String.format("IC Code: %s  Alias: %s", ic.getInfractionCode(), ic.getAlias() ));
+            			System.out.println(String.format("IC Code: %s  Alias: %s  Filtros: %s", ic.getInfractionCode(), ic.getAlias(), ic.getFilter() ));
             		}            		
             		System.out.println("");
             		

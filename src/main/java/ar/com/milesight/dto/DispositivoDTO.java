@@ -2,6 +2,7 @@ package ar.com.milesight.dto;
 
 import java.util.Date;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.google.gson.annotations.SerializedName;
 
@@ -94,6 +95,7 @@ public class DispositivoDTO {
     
     public String statusDescripcion;
     
+    @JsonFormat(pattern="yyyy-MM-dd HH:mm:ss.SSS", timezone = "America/Argentina/Buenos_Aires")
     public Date fechaBaja;
     public String motivoBaja;
     
@@ -140,6 +142,7 @@ public class DispositivoDTO {
 				+ velocidadPermitida + SEPARADOR + fechaVigenciaDesde + SEPARADOR
 				+ fechaVigenciaHasta + SEPARADOR + porcentajeVelocidad + SEPARADOR + manual + SEPARADOR 
 				+ status + SEPARADOR + statusDescripcion + SEPARADOR + fechaBaja + SEPARADOR + motivoBaja + SEPARADOR + suspendido + SEPARADOR + fechaSuspencion + SEPARADOR + motivoSuspendido + SEPARADOR;
+				//+ status + SEPARADOR + statusDescripcion  + SEPARADOR + motivoBaja + SEPARADOR + suspendido + SEPARADOR + fechaSuspencion + SEPARADOR + motivoSuspendido + SEPARADOR;
 	}
     
     
