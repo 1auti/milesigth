@@ -58,13 +58,11 @@ public class ProcessorServiceImpl implements ProcessorService {
 	@PostConstruct
 	public void init() {
 		logger.info("Processor Service: init method.");
-
 	}
 
 	@EventListener(ContextRefreshedEvent.class)
 	public void contextRefreshedEvent() {
 		System.out.println("ProcessorServiceImpl.contextRefreshedEvent()");
-		
 		getRadarDevices();
 		getVlrDevices();
 	}
@@ -167,7 +165,6 @@ public class ProcessorServiceImpl implements ProcessorService {
 
 			if (!CollectionUtils.isEmpty(lst)) return lst.get(0);
 		}
-
 		return null;
 	}
 
@@ -230,7 +227,7 @@ public class ProcessorServiceImpl implements ProcessorService {
 
 		logger.info("Hora detectada: {}", horaEvento);
 
-		// 2. Buscar dispositivo (solo una vez, no dos veces como lo tenías)
+		// 2. Buscar dispositivo
 		DispositivoDTO dispositivoDTO = getDispositivoBySerieEquipo(null, dto.getDeviceSerialNumber());
 
 		if (dispositivoDTO == null) {
