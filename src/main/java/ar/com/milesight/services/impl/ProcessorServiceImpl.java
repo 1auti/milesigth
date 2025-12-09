@@ -219,83 +219,127 @@ public class ProcessorServiceImpl implements ProcessorService {
 
 		return null;
 	}
-	
+
 	@Override
 	public void processData(MileSightDTO dto) throws Exception {
-		
+
+		// 1. Extraer hora del evento
 		Calendar calendar = Calendar.getInstance();
 		calendar.setTime(dto.getTime());
-		
-		int hours = calendar.get(Calendar.HOUR_OF_DAY);
+		int horaEvento = calendar.get(Calendar.HOUR_OF_DAY);
 
-		System.out.println(String.format("Hora detectada : %d",hours));
+		logger.info("Hora detectada: {}", horaEvento);
 
-		if (hours>=22 || hours<5) {
-			System.out.println(String.format("FILTERING HOUR (22-5): %s",DateHelper.dateToString(dto.getTime(),"dd/MM/yyyy HH:mm:ss" )));
+		// 2. Buscar dispositivo (solo una vez, no dos veces como lo tenías)
+		DispositivoDTO dispositivoDTO = getDispositivoBySerieEquipo(null, dto.getDeviceSerialNumber());
+
+		if (dispositivoDTO == null) {
+			throw new Exception(String.format("El Dispositivo ('%s') no encontrado", dto.getDeviceSerialNumber()));
+		}
+
+		if (!dispositivoDTO.getStatus().equalsIgnoreCase("HABILITADO")) {
+			throw new Exception(String.format("El Dispositivo ('%s') no está habilitado", dto.getDeviceSerialNumber()));
+		}
+
+		// 3. Validar configuración de horarios
+		Integer horaInicio = dispositivoDTO.getHoraInicioConstatacion();
+		Integer horaFin = dispositivoDTO.getHorarFinConstatacion();
+
+		if (horaInicio == null || horaFin == null) {
+			throw new Exception(String.format("El Dispositivo ('%s') no tiene configurado hora de constatación", dto.getDeviceSerialNumber()));
+		}
+
+		// 4. Validar horario de constatación
+		boolean fueraDeHorario = false;
+
+		// Si horaInicio == horaFin significa 24/7 (sin restricción)
+		if (horaInicio.equals(horaFin)) {
+			logger.info("Dispositivo configurado 24/7 - sin restricción horaria");
+			fueraDeHorario = false;
+		}
+		// Horario diurno normal: ej 5-22 (5 AM a 10 PM)
+		else if (horaInicio < horaFin) {
+			if (horaEvento < horaInicio || horaEvento >= horaFin) {
+				logger.info("Evento fuera de horario diurno: {} no está entre {} y {}",
+						horaEvento, horaInicio, horaFin);
+				fueraDeHorario = true;
+			}
+		}
+		// Horario nocturno (cruza medianoche): ej 22-5 (10 PM a 5 AM)
+		else if (horaInicio > horaFin) {
+			// En horario nocturno, el evento está DENTRO si es >= horaInicio O < horaFin
+			// Está FUERA si es >= horaFin Y < horaInicio
+			if (horaEvento >= horaFin && horaEvento < horaInicio) {
+				logger.info("Evento fuera de horario nocturno: {} no está entre {} y {}",
+						horaEvento, horaInicio, horaFin);
+				fueraDeHorario = true;
+			}
+		}
+
+		// Si está fuera de horario, terminar aquí
+		if (fueraDeHorario) {
 			return;
 		}
 
-		System.out.println(String.format("Searchin for DEVICE: %s",dto.getDeviceSerialNumber()));
-	
-		
-		Optional<InfractionCode> icode =  serviceConfig.getConfig().getCodes().stream().filter(x -> x.getAlias().equalsIgnoreCase(dto.getEventType()))
-		.findFirst();
-		
+		logger.info("Buscando dispositivo: {}", dto.getDeviceSerialNumber());
+
+		// 5. Validar código de infracción
+		Optional<InfractionCode> icode = serviceConfig.getConfig().getCodes()
+				.stream()
+				.filter(x -> x.getAlias().equalsIgnoreCase(dto.getEventType()))
+				.findFirst();
+
 		if (!icode.isPresent()) {
-			System.out.println(String.format("Evento no identificado: '%s'",dto.getEventType()));
-			throw new Exception(String.format("Error event ('%s') not configured.",dto.getEventType()));
-		} else {
-			dto.setInfractionCode(icode.get().getInfractionCode());
+			logger.error("Evento no identificado: '{}'", dto.getEventType());
+			throw new Exception(String.format("Error: evento ('%s') no configurado", dto.getEventType()));
 		}
 
-		
-		if (icode.isPresent() && icode.get().getFilter()!=null) {
+		dto.setInfractionCode(icode.get().getInfractionCode());
+
+		// 6. Validar filtro de tipo de vehículo
+		if (icode.get().getFilter() != null) {
 			String filter = icode.get().getFilter();
-			if (dto.getVehicleType()!=null && !dto.getVehicleType().equalsIgnoreCase(filter)) {
-				System.out.println(String.format("Tipo vehiculo filtrado: esperado '%s' ingresado '%s'",filter,dto.getVehicleType()));
+			if (dto.getVehicleType() != null && !dto.getVehicleType().equalsIgnoreCase(filter)) {
+				logger.info("Tipo vehículo filtrado: esperado '{}' recibido '{}'", filter, dto.getVehicleType());
 				return;
 			}
 		}
-		
-		DispositivoDTO deviceDTO = getDispositivoBySerieEquipo(null,dto.getDeviceSerialNumber());
 
-		if (deviceDTO!=null && deviceDTO.getStatus().equalsIgnoreCase("HABILITADO") ) {
-			String contexto = deviceDTO.getContexto();
-			System.out.println("Encontrado en "+contexto);
-			
-			List<ServiceData> filtrado = serviceConfig.getConfig().getServices();
-			
+		// 7. Obtener contexto y enviar a SAIJz
+		String contexto = dispositivoDTO.getContexto();
+		logger.info("Dispositivo encontrado en contexto: {}", contexto);
 
-			if (contexto != null) {
-				filtrado = filtrado.stream().filter(x -> x.getContext().equalsIgnoreCase(contexto))
-						.collect(Collectors.toList());
+		List<ServiceData> filtrado = serviceConfig.getConfig().getServices();
+
+		if (contexto != null) {
+			filtrado = filtrado.stream()
+					.filter(x -> x.getContext().equalsIgnoreCase(contexto))
+					.collect(Collectors.toList());
+		}
+
+		if (filtrado == null || CollectionUtils.isEmpty(filtrado)) {
+			throw new Exception(String.format("No se encontró configuración de servicio para el contexto '%s'", contexto));
+		}
+
+		// 8. Enviar a cada servicio configurado
+		for (ServiceData data : filtrado) {
+			logger.info("Procesando infracción - Dominio: {} - Fecha: {}",
+					dto.getLicensePlate(),
+					DateHelper.dateToString(dto.getTime(), "dd/MM/yyyy HH:mm:ss"));
+
+			String url = String.format("%s%s", data.getBaseUrl(), "/public/ms/ingesta");
+			logger.info("Enviando a SAIJz: {}", url);
+
+			ResponseEntity<String> response = apiHelper.POST(
+					url, null, dto, null,
+					new ParameterizedTypeReference<String>() {}
+			);
+
+			if (response != null && !response.getStatusCode().is2xxSuccessful()) {
+				throw new Exception(String.format("Error en respuesta de SAIJz: %s", response.getStatusCode().getReasonPhrase()));
 			}
-			
-			if (filtrado != null && !CollectionUtils.isEmpty(filtrado)) {
-				for (ServiceData data : filtrado) {
-					
-					System.out.println(String.format("Dominio: %s - Fecha: %s", dto.getLicensePlate(), DateHelper.dateToString(dto.getTime(),"dd/MM/yyyy HH:mm:ss" )));
-					
-					String url = String.format("%s%s", data.getBaseUrl(), "/public/ms/ingesta");
 
-					System.out.println("Calling to SAIJz ##-> " + url);
-					
-//					String pepe = gson.toJson(dto);
-//					System.out.println("### >> "+pepe);
-					
-					ResponseEntity<String> response = null;
-						response = apiHelper.POST(url, null, dto, null, new ParameterizedTypeReference<String>() {
-						});
-					
-					if (response != null) {
-						if (!response.getStatusCode().is2xxSuccessful()) {
-							throw new Exception(response.getStatusCode().getReasonPhrase());
-						}
-					}
-				}
-			}
-		} else {
-			throw new Exception(String.format("Device ('%s') not found.",dto.getDeviceSerialNumber()));			
+			logger.info("Infracción enviada exitosamente");
 		}
 	}
 	
