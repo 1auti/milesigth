@@ -102,6 +102,12 @@ public class DispositivoDTO {
     public boolean suspendido;
     public String motivoSuspendido;
     public Date fechaSuspencion;
+
+
+    private Integer horaInicioConstatacion;
+
+    private Integer horarFinConstatacion;
+
     
 
 	@Override
